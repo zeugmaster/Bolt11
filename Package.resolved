@@ -1,13 +1,13 @@
 {
-  "originHash" : "d423d56d36383195f75b520c0aa2463f50e6a092e1c4e3571427bb3150015d1c",
+  "originHash" : "b8d078e37131a9f89293a284eb9b0ce69bc312db0e2ea6ee3860a70fabf71991",
   "pins" : [
     {
       "identity" : "bech32swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zeugmaster/Bech32Swift.git",
       "state" : {
-        "revision" : "72ff0e36f88290396190bd3067800e44e851a2a4",
-        "version" : "1.0.0"
+        "revision" : "09ec6c35a4fbeaac80e709e1808e8af7b8ef038b",
+        "version" : "1.0.1"
       }
     },
     {

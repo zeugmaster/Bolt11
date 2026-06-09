@@ -134,7 +134,8 @@ public enum Bolt11Error: Error, LocalizedError, Equatable {
             return .emptyHRP
         case .emptyData:
             return .emptyData
+        case .invalidLength:
+            return .invalidBech32Encoding
         }
     }
 }
-

@@ -17,7 +17,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", exact: "0.19.0"),
-        .package(url: "https://github.com/zeugmaster/Bech32Swift.git", from: "1.0.0"),
+        .package(url: "https://github.com/zeugmaster/Bech32Swift.git", from: "1.0.1"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
