@@ -82,6 +82,10 @@ struct TaggedFieldParser {
             if data.first == 0 {
                 throw Bolt11Error.nonMinimalEncoding("x")
             }
+            // Cap at 12 groups (60 bits): longer values trap Bech32Swift 1.0.1 and can overflow timestamp + expiry.
+            guard data.count <= 12 else {
+                throw Bolt11Error.invalidFieldLength(field: "x", expected: 12, got: data.count)
+            }
             guard let expiry: UInt64 = Bech32Bridge.parseBigEndianInt(from: data, bitCount: data.count * 5) else {
                 throw Bolt11Error.invalidBech32Encoding
             }
@@ -91,6 +95,10 @@ struct TaggedFieldParser {
             // Check for non-minimal encoding
             if data.first == 0 {
                 throw Bolt11Error.nonMinimalEncoding("c")
+            }
+            // Same 12-group cap as x: longer values trap Bech32Swift 1.0.1.
+            guard data.count <= 12 else {
+                throw Bolt11Error.invalidFieldLength(field: "c", expected: 12, got: data.count)
             }
             guard let minCltv: UInt64 = Bech32Bridge.parseBigEndianInt(from: data, bitCount: data.count * 5) else {
                 throw Bolt11Error.invalidBech32Encoding
