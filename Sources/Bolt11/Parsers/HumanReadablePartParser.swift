@@ -91,7 +91,12 @@ struct HumanReadablePartParser {
             }
         }
         
-        return Amount(value: value, multiplier: multiplier)
+        let amount = Amount(value: value, multiplier: multiplier)
+        // Reject overflow here so a decoded invoice's nil amountMillisatoshis only ever means "no amount".
+        guard amount.millisatoshis != nil else {
+            throw Bolt11Error.invalidAmount
+        }
+        return amount
     }
 }
 

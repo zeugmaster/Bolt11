@@ -39,34 +39,24 @@ public struct Amount: Equatable {
     
     /// Amount in millisatoshis
     /// Returns nil if the amount would be sub-millisatoshi (pico with non-zero trailing digit)
+    /// or does not fit in UInt64
     public var millisatoshis: UInt64? {
-        guard let multiplier = multiplier else {
-            // No multiplier means the value is in the base unit (BTC)
-            // 1 BTC = 100,000,000,000 millisatoshi
-            return value * 100_000_000_000
+        // Integer math: Decimal -> UInt64(truncating:) silently wrapped amounts above UInt64.max.
+        let factor: UInt64
+        switch multiplier {
+        case nil: factor = 100_000_000_000 // no multiplier = BTC
+        case .milli: factor = 100_000_000
+        case .micro: factor = 100_000
+        case .nano: factor = 100
+        case .pico: return value % 10 == 0 ? value / 10 : nil // 1 pBTC = 0.1 msat
         }
-        
-        let factor = multiplier.millisatoshiFactor
-        let decimalValue = Decimal(value) * factor
-        
-        // Check if it's a whole number of millisatoshis
-        guard decimalValue.isWholeNumber else {
-            return nil
-        }
-        
-        return UInt64(truncating: decimalValue as NSNumber)
+        let (msat, overflow) = value.multipliedReportingOverflow(by: factor)
+        return overflow ? nil : msat
     }
     
     public init(value: UInt64, multiplier: Multiplier?) {
         self.value = value
         self.multiplier = multiplier
-    }
-}
-
-extension Decimal {
-    var isWholeNumber: Bool {
-        let rounded = NSDecimalNumber(decimal: self).rounding(accordingToBehavior: NSDecimalNumberHandler(roundingMode: .plain, scale: 0, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false))
-        return self == rounded.decimalValue
     }
 }
 

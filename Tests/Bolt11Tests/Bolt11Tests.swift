@@ -221,8 +221,67 @@ final class Bolt11Tests: XCTestCase {
         }
     }
     
+    // MARK: - Crash Regression Tests
+
+    func testOversizedExpiryAndCltvFieldsThrow() {
+        // Valid checksums; x / c fields of 13 groups used to trap in Bech32Swift's parseBigEndianInt.
+        let cases: [(String, String)] = [
+            ("x", "lnbc1ppppppppp5qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsp5qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqdqydp5sxqdpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy2unzq"),
+            ("c", "lnbc1ppppppppp5qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsp5qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqdqydp5scqdpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqjmqt2q"),
+        ]
+
+        for (field, invoiceString) in cases {
+            XCTAssertThrowsError(try Bolt11Decoder.decode(invoiceString)) { error in
+                XCTAssertEqual(error as? Bolt11Error, .invalidFieldLength(field: field, expected: 12, got: 13))
+            }
+        }
+    }
+
+    func testExpiryAndCltvFieldLengthBoundary() throws {
+        let max12 = [UInt8](repeating: 31, count: 12)
+        let max13 = [UInt8](repeating: 31, count: 13)
+
+        // type, 10-bit length, then data: x = 6, c = 24
+        XCTAssertEqual(try TaggedFieldParser.parse([6, 0, 12] + max12), [.expiryTime((1 << 60) - 1)])
+        XCTAssertEqual(try TaggedFieldParser.parse([24, 0, 12] + max12), [.minFinalCltvExpiry((1 << 60) - 1)])
+
+        XCTAssertThrowsError(try TaggedFieldParser.parse([6, 0, 13] + max13)) { error in
+            XCTAssertEqual(error as? Bolt11Error, .invalidFieldLength(field: "x", expected: 12, got: 13))
+        }
+        XCTAssertThrowsError(try TaggedFieldParser.parse([24, 0, 13] + max13)) { error in
+            XCTAssertEqual(error as? Bolt11Error, .invalidFieldLength(field: "c", expected: 12, got: 13))
+        }
+    }
+
+    func testOversizedAmountIsRejected() throws {
+        // 184467441 BTC overflows UInt64 msat; used to trap in Amount.millisatoshis.
+        XCTAssertThrowsError(try HumanReadablePartParser.parse("lnbc184467441")) { error in
+            XCTAssertEqual(error as? Bolt11Error, .invalidAmount)
+        }
+        XCTAssertEqual(try HumanReadablePartParser.parse("lnbc184467440").amount?.millisatoshis, 18_446_744_000_000_000_000)
+
+        // Multiplier path used to wrap silently via Decimal -> UInt64(truncating:).
+        XCTAssertThrowsError(try HumanReadablePartParser.parse("lnbc184467440738m"))
+        XCTAssertEqual(try HumanReadablePartParser.parse("lnbc184467440737m").amount?.millisatoshis, 18_446_744_073_700_000_000)
+
+        XCTAssertNil(Amount(value: .max, multiplier: nil).millisatoshis)
+        XCTAssertNil(Amount(value: .max, multiplier: .milli).millisatoshis)
+        XCTAssertNil(Amount(value: .max, multiplier: .micro).millisatoshis)
+        XCTAssertNil(Amount(value: .max, multiplier: .nano).millisatoshis)
+        XCTAssertNil(Amount(value: 25, multiplier: .pico).millisatoshis)
+        XCTAssertEqual(Amount(value: 18_446_744_073_709_551_610, multiplier: .pico).millisatoshis, 1_844_674_407_370_955_161)
+        XCTAssertEqual(Amount(value: 2500, multiplier: .micro).millisatoshis, 250_000_000)
+    }
+
+    func testNonNumericAmountIsRejected() {
+        // CashuSwift's own HRP parser traps on Int(Double("inf")); this decoder must not.
+        XCTAssertThrowsError(try HumanReadablePartParser.parse("lnbcinf"))
+        XCTAssertThrowsError(try HumanReadablePartParser.parse("lnbcinfm"))
+        XCTAssertThrowsError(try HumanReadablePartParser.parse("lnbc1e30"))
+    }
+
     // MARK: - Helper Tests
-    
+
     func testIsExpired() throws {
         let invoiceString = "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh"
         
